@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrestaFlow — Spike Técnico</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #10141a; color: #e8ecf1; padding: 16px; max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.2rem; margin: 12px 0 4px; }
+  .sub { color: #8b98a5; font-size: .85rem; margin-bottom: 16px; }
+  .card { background: #1a212b; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: .95rem; margin-bottom: 6px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+  .ok { background: #1d4d34; color: #6ee7a0; }
+  .fail { background: #5d1f2a; color: #ff8fa3; }
+  .wait { background: #3a4150; color: #aab6c4; }
+  .val { font-family: monospace; font-size: .85rem; color: #9fc3ff; word-break: break-all; }
+  .detail { font-size: .8rem; color: #aab6c4; margin-top: 6px; line-height: 1.45; }
+  button { background: #2f6fed; color: #fff; border: 0; border-radius: 10px; padding: 12px 16px; font-size: .95rem; width: 100%; margin-top: 10px; font-weight: 600; }
+  button.secondary { background: #2a3341; }
+  button:disabled { opacity: .4; }
+  input[type=file] { display: none; }
+  .warn { color: #ffc86b; }
+</style>
+</head>
+<body>
+<h1>PrestaFlow — Spike Técnico</h1>
+<div class="sub">Gate 3 · Prueba de plataforma en este dispositivo · <span id="conexto"></span></div>
+
+<div class="card"><h2>1. Contexto seguro <span id="b-secure" class="badge wait">PENDIENTE</span></h2>
+  <div class="detail" id="d-secure">Requisito para service worker y geolocalización.</div></div>
+
+<div class="card"><h2>2. Almacenamiento persistente <span id="b-persist" class="badge wait">PENDIENTE</span></h2>
+  <div class="val" id="d-persist"></div>
+  <button onclick="askPersist()">Solicitar persistencia</button></div>
+
+<div class="card"><h2>3. Cuota disponible <span id="b-est" class="badge wait">PENDIENTE</span></h2>
+  <div class="val" id="d-est"></div></div>
+
+<div class="card"><h2>4. Base de datos local (IndexedDB) <span id="b-idb" class="badge wait">PENDIENTE</span></h2>
+  <div class="detail" id="d-idb"></div></div>
+
+<div class="card"><h2>5. Marcador de supervivencia <span id="b-surv" class="badge wait">PENDIENTE</span></h2>
+  <div class="detail" id="d-surv"></div>
+  <button onclick="resetMarker()" class="secondary">Reiniciar marcador</button></div>
+
+<div class="card"><h2>6. Foto + guardado local <span id="b-photo" class="badge wait">PENDIENTE</span></h2>
+  <div class="detail" id="d-photo">Simula la evidencia de pago: foto guardada solo en este teléfono.</div>
+  <button onclick="document.getElementById('fphoto').click()">Tomar / elegir foto</button>
+  <input type="file" id="fphoto" accept="image/*" capture="environment" onchange="savePhoto(this)">
+  <div class="val" id="d-photolist"></div></div>
+
+<div class="card"><h2>7. Ubicación GPS <span id="b-gps" class="badge wait">PENDIENTE</span></h2>
+  <div class="detail" id="d-gps">Si falla, se registra el intento (nunca bloquea el pago).</div>
+  <button onclick="getGPS()">Capturar ubicación</button>
+  <div class="val" id="d-gpsval"></div></div>
+
+<div class="card"><h2>8. Funciona sin conexión <span id="b-sw" class="badge wait">PENDIENTE</span></h2>
+  <div class="detail" id="d-sw"></div>
+  <div class="val" id="d-online"></div>
+  <button onclick="logOnline()" class="secondary">Registrar estado de conexión</button></div>
+
+<div class="card"><h2>Reporte del spike</h2>
+  <div class="detail">Genera el resumen de todos los resultados y compártelo por WhatsApp o descárgalo.</div>
+  <button onclick="genReport()">Generar reporte</button>
+  <button onclick="genReport(true)" class="secondary">Descargar como archivo</button></div>
+
+<script>
+const T = { secure:null, persist:null, est:null, idb:null, surv:null, photo:null, gps:null, sw:null };
+let db = null;
+
+function badge(id, ok, extra){ const b=document.getElementById(id); b.className='badge '+(ok?'ok':'fail'); b.textContent= ok?'OK':'FALLO'; if(extra) b.textContent+=' · '+extra; }
+
+// 1. contexto seguro
+T.secure = window.isSecureContext;
+badge('b-secure', T.secure);
+document.getElementById('conexto').textContent = window.isSecureContext ? 'contexto seguro ✓' : '⚠ contexto NO seguro (falta HTTPS)';
+document.getElementById('d-secure').textContent = 'isSecureContext = ' + T.secure + ' · navigator.onLine = ' + navigator.onLine;
+
+// 2. persistencia
+async function askPersist(){
+  try {
+    const r = await navigator.storage.persist();
+    T.persist = r;
+    const granted = await navigator.storage.persisted().catch(()=>r);
+    badge('b-persist', granted||r, granted?'otorgada':'denegada');
+    document.getElementById('d-persist').textContent = 'persist() = ' + r + ' · persisted() = ' + granted;
+  } catch(e){
+    T.persist = false;
+    badge('b-persist', false, e.name);
+    document.getElementById('d-persist').textContent = 'Error: ' + e.message;
+  }
+}
+navigator.storage && navigator.storage.persisted().then(p=>{
+  document.getElementById('d-persist').textContent = 'persisted() actual = ' + p;
+}).catch(()=>{});
+
+// 3. cuota
+async function est(){
+  try {
+    const e = await navigator.storage.estimate();
+    T.est = e;
+    badge('b-est', true);
+    document.getElementById('d-est').textContent = 'Uso: '+(e.usage/1048576).toFixed(2)+' MB · Cuota: '+(e.quota/1073741824).toFixed(2)+' GB';
+  } catch(e){ badge('b-est', false, e.name); }
+}
+
+// 4. IndexedDB
+function openDB(){
+  return new Promise((res, rej)=>{
+    const rq = indexedDB.open('prestaflow-spike', 1);
+    rq.onupgradeneeded = () => {
+      rq.result.createObjectStore('evidence', { keyPath:'id', autoIncrement:true });
+      rq.result.createObjectStore('meta', { keyPath:'key' });
+    };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+
+function put(store, val){ return new Promise((res, rej)=>{ const tx=db.transaction(store,'readwrite'); tx.objectStore(store).put(val); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
+function get(store, key){ return new Promise((res, rej)=>{ const rq=db.transaction(store).objectStore(store).get(key); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
+function countAll(store){ return new Promise((res, rej)=>{ const rq=db.transaction(store).objectStore(store).count(); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
+
+// 5. marcador de supervivencia
+async function checkSurvival(){
+  try {
+    let m = await get('meta','marker');
+    if(!m){ m = { key:'marker', created: Date.now(), ua: navigator.userAgent }; await put('meta', m); }
+    const days = ((Date.now() - m.created)/86400000);
+    T.surv = days;
+    const ok = days >= 7;
+    badge('b-surv', true, ok? days.toFixed(1)+' días ✓':'día '+days.toFixed(1));
+    document.getElementById('d-surv').innerHTML = 'Marcador creado: '+new Date(m.created).toLocaleString()+
+      ' · <b>Sobrevive '+days.toFixed(1)+' días</b>'+(ok?' (≥7 ✓)':' — <span class="warn">reabrir esta página tras 7+ días sin usarla para confirmar que el dato sigue aquí</span>');
+  } catch(e){ badge('b-surv', false, e.name); }
+}
+async function resetMarker(){ await put('meta',{key:'marker', created: Date.now(), ua: navigator.userAgent}); checkSurvival(); }
+
+// 6. fotos
+async function savePhoto(input){
+  const f = input.files[0]; if(!f) return;
+  try {
+    await put('evidence', { blob: f, size: f.size, ts: Date.now(), type: f.type });
+    T.photo = true; badge('b-photo', true);
+    listPhotos();
+  } catch(e){ T.photo=false; badge('b-photo', false, e.name); document.getElementById('d-photo').textContent='Error: '+e.message; }
+  input.value='';
+}
+async function listPhotos(){
+  try {
+    const n = await countAll('evidence');
+    const tx = db.transaction('evidence').objectStore('evidence').getAll();
+    tx.onsuccess = ()=>{
+      const rows = tx.result||[];
+      const total = rows.reduce((a,r)=>a+(r.size||0),0);
+      document.getElementById('d-photolist').textContent = 'Fotos guardadas: '+n+' · Total: '+(total/1048576).toFixed(2)+' MB';
+    };
+  } catch(e){}
+}
+
+// 7. GPS
+function getGPS(){
+  if(!navigator.geolocation){ badge('b-gps', false, 'no API'); return; }
+  navigator.geolocation.getCurrentPosition(
+    async p => {
+      T.gps = true; badge('b-gps', true);
+      const v = { lat: p.coords.latitude.toFixed(6), lon: p.coords.longitude.toFixed(6), acc: p.coords.accuracy.toFixed(0), ts: Date.now() };
+      await put('meta',{key:'gps', ...v});
+      document.getElementById('d-gpsval').textContent = 'lat '+v.lat+' · lon '+v.lon+' · ±'+v.acc+' m · '+new Date(v.ts).toLocaleTimeString();
+    },
+    async err => {
+      // la política del brief: registrar el intento fallido, nunca bloquear
+      badge('b-gps', false, err.code===1?'permiso denegado':'error');
+      await put('meta',{key:'gps', error: err.message, ts: Date.now()});
+      document.getElementById('d-gpsval').textContent = 'Intento registrado como fallido: '+err.message;
+    },
+    { enableHighAccuracy:true, timeout:15000 }
+  );
+}
+
+// 8. service worker / offline
+if('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('sw.js').then(r=>{
+    T.sw = true; badge('b-sw', true);
+    document.getElementById('d-sw').innerHTML = 'Service worker registrado. <b>Prueba manual:</b> activa modo avión, cierra y reabre la app — debe abrirse y leer las fotos.';
+  }).catch(e=>{ T.sw=false; badge('b-sw', false, e.name); });
+} else { T.sw=false; badge('b-sw', false, window.isSecureContext?'no SW':'sin contexto seguro'); }
+
+function logOnline(){
+  document.getElementById('d-online').textContent = 'En línea: '+navigator.onLine+' · '+new Date().toLocaleTimeString();
+}
+
+// reporte
+function r(id){ const b=document.getElementById(id); return b ? b.textContent : '?'; }
+function genReport(download){
+  const lines = [
+    'REPORTE SPIKE TÉCNICO — PrestaFlow G3',
+    'Fecha: '+new Date().toLocaleString(),
+    'Dispositivo: '+navigator.userAgent,
+    'Pantalla: '+screen.width+'x'+screen.height+' · Idioma: '+navigator.language,
+    '',
+    '1. Contexto seguro: '+(T.secure?'SÍ':'NO'),
+    '2. Storage persistente: '+r('b-persist'),
+    '3. Cuota: '+document.getElementById('d-est').textContent,
+    '4. IndexedDB: '+r('b-idb'),
+    '5. Supervivencia marcador: '+document.getElementById('d-surv').textContent.replace(/<[^>]*>/g,''),
+    '6. Foto guardada localmente: '+r('b-photo'),
+    '7. GPS: '+r('b-gps')+' — '+(document.getElementById('d-gpsval').textContent||'(sin capturar)'),
+    '8. Service worker / offline: '+r('b-sw'),
+    'Online ahora: '+navigator.onLine,
+    '',
+    'Prueba manual pendiente: modo avión + reabrir tras 7 días.'
+  ];
+  const text = lines.join('\n');
+  if(download || !navigator.share){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], {type:'text/plain'}));
+    a.download = 'spike_report.txt'; a.click();
+  } else {
+    navigator.share({ title:'Spike PrestaFlow', text }).catch(()=>genReport(true));
+  }
+}
+
+// init
+(async ()=>{
+  try {
+    db = await openDB();
+    T.idb = true; badge('b-idb', true);
+    document.getElementById('d-idb').textContent = 'Base "prestaflow-spike" abierta con stores: evidence, meta.';
+    await checkSurvival();
+    await listPhotos();
+  } catch(e){ T.idb=false; badge('b-idb', false, e.name); document.getElementById('d-idb').textContent='Error: '+e.message; }
+  await est();
+})();
+</script>
+</body>
+</html>
