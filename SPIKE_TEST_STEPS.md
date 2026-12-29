@@ -8,12 +8,15 @@
 
 1. **Abrir la URL en Chrome** del teléfono del prestamista
    - Confirmar que la app muestra "contexto seguro ✓" arriba
-2. **Solicitar persistencia** — presionar "Solicitar persistencia" → debe decir `OK · otorgada`
+2. **Solicitar persistencia** — presionar "Solicitar persistencia"
+   - En Chrome de Android es **normal** que diga `CONDICIONAL` en la primera visita: Chrome otorga la persistencia cuando la app está instalada y se usa con frecuencia
+   - **No es un fallo.** Vuelve a presionar después de instalar la app (paso 7) — suele pasar a `OK · otorgada`
+   - La decisión final de fiabilidad la toma el **marcador de supervivencia** (prueba 5 / revisita del día 7-10)
 3. **Revisar cuota** — debe mostrar la cuota en GB disponible
 4. **Tomar una foto** con la app (botón "Tomar / elegir foto") — debe decir `OK` y contarla
 5. **Capturar ubicación** — aceptar el permiso cuando lo pida → debe mostrar coordenadas; si se niega o falla, la app lo registra sin bloquear (eso es correcto)
 6. **Reiniciar marcador** — el "marcador de supervivencia" arranca desde hoy (es la prueba de los 7 días)
-7. **Instalar como app:** menú de Chrome → "Añadir a pantalla de inicio" → abrir desde el ícono
+7. **Instalar como app:** en Chrome Android el aviso de instalación puede no salir automático; usar el **menú (⋮) → "Añadir a pantalla de inicio"** y confirmar → abrir desde el ícono. Si al abrir desde el ícono no hay barra del navegador, quedó instalada como app
 8. **Probar sin conexión:** activar **modo avión**, cerrar la app, reabrirla desde el ícono
    - ¿Abre sin señal? ¿La foto del paso 4 sigue ahí? ¿Puedes capturar otra foto y GPS con avión activo?
 9. **Generar reporte** → "Generar reporte" → compartir por WhatsApp al contacto del proyecto
@@ -29,5 +32,7 @@
 
 | Resultado | Decisión |
 | --- | --- |
-| Contexto seguro + persistencia otorgada + foto y GPS offline + marcador ≥7 días | **PWA viable** → Slice A arranca |
-| Persistencia denegada o marcador/fotos desaparecidos tras 7+ días | **PWA frágil** → evaluar fallback Capacitor/APK |
+| Contexto seguro + foto y GPS offline + marcador ≥7 días (persistencia puede decir CONDICIONAL) | **PWA viable** → Slice A arranca |
+| Marcador o fotos desaparecidos tras 7+ días | **PWA frágil** → evaluar fallback Capacitor/APK |
+
+**Nota sobre `persist()`:** en Chrome Android la primera respuesta suele ser `false/CONDICIONAL` porque el navegador decide según el uso. El criterio real del spike es el **marcador de supervivencia**: si el dato sigue ahí tras 7+ días sin abrir la app, el storage es fiable para este caso aunque `persist()` haya dicho no.

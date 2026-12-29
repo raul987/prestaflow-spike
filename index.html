@@ -85,8 +85,18 @@ async function askPersist(){
     const r = await navigator.storage.persist();
     T.persist = r;
     const granted = await navigator.storage.persisted().catch(()=>r);
-    badge('b-persist', granted||r, granted?'otorgada':'denegada');
-    document.getElementById('d-persist').textContent = 'persist() = ' + r + ' · persisted() = ' + granted;
+    const b = document.getElementById('b-persist');
+    if (granted || r) {
+      badge('b-persist', true, 'otorgada');
+      document.getElementById('d-persist').textContent = 'persist() = ' + r + ' · persisted() = ' + granted;
+    } else {
+      // Chrome de Android otorga persistencia según "engagement": instalar la app y usarla lo activa.
+      // No es un fallo del spike: la decisión real la toma el marcador de supervivencia (prueba 5).
+      b.className = 'badge wait'; b.textContent = 'CONDICIONAL';
+      document.getElementById('d-persist').innerHTML =
+        'persist() = false — Chrome de Android <b>deniega la persistencia en visitas nuevas</b> y la otorga cuando la app está instalada y se usa seguido. ' +
+        '<b>No es fallo del spike:</b> la decisión la toma el marcador de supervivencia (prueba 5). Si tras 7+ días el marcador sigue vivo, el storage es fiable para este caso.';
+    }
   } catch(e){
     T.persist = false;
     badge('b-persist', false, e.name);
